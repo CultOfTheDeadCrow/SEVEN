@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FORENSISCHER DUMP // OPR-7712</title>
+    <style>
+        @import url("https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap");
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #080808;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 2rem;
+            font-family: "Share Tech Mono", "Courier New", monospace;
+        }
+
+        .terminal {
+            width: 100%;
+            max-width: 860px;
+            background: #0a0808;
+            border: 1px solid #3a1a00;
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .terminal::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0,0,0,0.07) 2px,
+                rgba(0,0,0,0.07) 4px
+            );
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .titlebar {
+            background: #0d0a08;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid #3a1a00;
+        }
+
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+        .dot-red { background: #3a1111; border: 1px solid #5a2020; }
+        .dot-yel { background: #3a2a08; border: 1px solid #5a4010; }
+        .dot-grn { background: #1a2a08; border: 1px solid #2a4010; }
+
+        .titlebar-text {
+            margin-left: auto;
+            margin-right: auto;
+            color: #7a3a00;
+            font-size: 12px;
+            letter-spacing: 0.15em;
+        }
+
+        .screen {
+            padding: 2rem 2.5rem 2.5rem;
+            color: #cc7722;
+            font-size: 13px;
+            line-height: 1.65;
+        }
+
+        .dim    { color: #5a3010; }
+        .bright { color: #ffaa44; }
+        .ok     { color: #669933; }
+        .warn   { color: #cc8833; }
+        .red    { color: #cc3333; }
+        .muted  { color: #3a1a00; }
+        .frag   { color: #884400; }
+
+        .divider {
+            border: none;
+            border-top: 1px solid #2a1200;
+            margin: 1.6rem 0;
+        }
+
+        /* ── HEADER ── */
+        .header { margin-bottom: 1.8rem; }
+        .header-line { margin-bottom: 0.2rem; }
+
+        /* ── STATUS BLOCK ── */
+        .status-block {
+            border: 1px solid #3a1a00;
+            padding: 0.7rem 1rem;
+            margin-bottom: 1.6rem;
+            font-size: 12px;
+        }
+        .status-row { display: flex; gap: 1rem; margin-bottom: 0.2rem; }
+        .status-label { color: #5a3010; min-width: 140px; }
+
+        /* ── FILE TREE ── */
+        .file-tree {
+            font-size: 12px;
+            margin-bottom: 1.8rem;
+            border-left: 2px solid #2a1200;
+            padding-left: 1rem;
+        }
+        .file-row { display: flex; gap: 1rem; margin-bottom: 0.3rem; align-items: baseline; }
+        .file-status { min-width: 50px; }
+        .file-path { color: #cc7722; }
+        .file-note { color: #5a3010; font-size: 11px; }
+
+        /* ── SECTION ── */
+        .section { margin-bottom: 2rem; }
+        .section-title {
+            color: #5a3010;
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            margin-bottom: 0.8rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px solid #1f0f00;
+        }
+
+        /* ── DATA BLOCK ── */
+        .data-block {
+            background: #060504;
+            border: 1px solid #1f0f00;
+            padding: 1rem 1.2rem;
+            font-size: 12.5px;
+            line-height: 1.7;
+        }
+        .data-row { margin-bottom: 0.15rem; }
+        .data-key { color: #5a3010; }
+        .data-val { color: #cc7722; }
+        .data-val-bright { color: #ffaa44; }
+
+        /* ── COMM LOG ── */
+        .comm-entry {
+            margin-bottom: 1.2rem;
+            padding-bottom: 1.2rem;
+            border-bottom: 1px solid #1a0a00;
+        }
+        .comm-entry:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .comm-meta { color: #5a3010; font-size: 11.5px; margin-bottom: 0.3rem; }
+        .comm-text { color: #aa6618; font-size: 12.5px; }
+
+        /* ── GPS ── */
+        .gps-block {
+            background: #060504;
+            border: 1px solid #1f0f00;
+            padding: 1rem 1.2rem;
+        }
+        .coords { color: #ffaa44; font-size: 14px; letter-spacing: 0.05em; margin: 0.5rem 0; }
+
+        /* ── ENCRYPTED ── */
+        .enc-block {
+            background: #060402;
+            border: 1px solid #3a1800;
+            padding: 1rem 1.2rem;
+            font-size: 12px;
+        }
+        .enc-warn {
+            color: #884400;
+            font-size: 11.5px;
+            margin-bottom: 0.8rem;
+            padding-bottom: 0.6rem;
+            border-bottom: 1px dashed #2a1000;
+        }
+        .enc-fragment { color: #884400; margin-bottom: 0.3rem; }
+        .enc-readable { color: #cc7722; }
+        .enc-corrupt {
+            color: #3a1800;
+            font-size: 11px;
+            letter-spacing: 0.02em;
+        }
+        .enc-highlight { color: #ffaa44; }
+
+        .corrupt-bar {
+            display: inline-block;
+            background: #2a1200;
+            color: transparent;
+            border-radius: 1px;
+            font-size: 11px;
+            letter-spacing: 0;
+            user-select: none;
+        }
+
+        /* ── PROMPT ── */
+        .prompt-line {
+            margin-top: 2rem;
+            color: #3a1a00;
+            font-size: 12px;
+        }
+
+        .blink {
+            animation: blink 1.1s step-end infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="terminal">
+    <div class="titlebar">
+        <div class="dot dot-red"></div>
+        <div class="dot dot-yel"></div>
+        <div class="dot dot-grn"></div>
+        <div class="titlebar-text">FORENSISCHER DUMP // ARES EXEC-7 // SN-7712</div>
+    </div>
+
+    <div class="screen">
+
+        <!-- HEADER -->
+        <div class="header">
+            <div class="header-line dim">///DATENWIEDERHERSTELLUNG ABGESCHLOSSEN///</div>
+            <div class="header-line"><span class="data-key">GERÄT &nbsp;&nbsp;&nbsp;: </span><span class="bright">CommPad ARES Exec-7</span></div>
+            <div class="header-line"><span class="data-key">SERIENNR : </span><span class="bright">77-12-CHI-AUG</span></div>
+            <div class="header-line"><span class="data-key">ZUSTAND &nbsp;: </span><span class="warn">BESCHÄDIGT — Teilwiederherstellung</span></div>
+            <div class="header-line"><span class="data-key">VERSCHL. : </span><span class="warn">60 % aufgehoben</span></div>
+        </div>
+
+        <!-- STATUS -->
+        <div class="status-block">
+            <div class="status-row">
+                <span class="status-label">Dateien gesamt</span>
+                <span class="warn">9</span>
+            </div>
+            <div class="status-row">
+                <span class="status-label">Wiederhergestellt</span>
+                <span class="ok">4 vollständig &nbsp;/ &nbsp;1 teilweise</span>
+            </div>
+            <div class="status-row">
+                <span class="status-label">Nicht lesbar</span>
+                <span class="red">4 (Überschreibung / Hardwareschaden)</span>
+            </div>
+        </div>
+
+        <!-- FILE TREE -->
+        <div class="file-tree">
+            <div class="file-row">
+                <span class="file-status ok">[OK &nbsp;]</span>
+                <span class="file-path">OPS &gt; AUFTRAG_VERSIEGELUNG_CHI.doc</span>
+            </div>
+            <div class="file-row">
+                <span class="file-status ok">[OK &nbsp;]</span>
+                <span class="file-path">COMM &gt; LOG_EINGEHEND_72H.arc</span>
+            </div>
+            <div class="file-row">
+                <span class="file-status ok">[OK &nbsp;]</span>
+                <span class="file-path">NAV &nbsp;&gt; WEGPUNKT_AKTIV.gps</span>
+            </div>
+            <div class="file-row">
+                <span class="file-status warn">[PART]</span>
+                <span class="file-path">COMM &gt; FÜHRUNG_EINGEHEND_03.enc</span>
+                <span class="file-note">&larr; Teilentschlüsselung</span>
+            </div>
+            <div class="file-row">
+                <span class="file-status red">[FAIL]</span>
+                <span class="file-path dim">OPS &nbsp;&gt; PERSONALDATEN.enc</span>
+                <span class="file-note">&larr; nicht wiederherstellbar</span>
+            </div>
+            <div class="file-row">
+                <span class="file-status red">[FAIL]</span>
+                <span class="file-path dim">OPS &nbsp;&gt; VOLLST_MANIFEST.enc</span>
+                <span class="file-note">&larr; nicht wiederherstellbar</span>
+            </div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- SECTION 1: AUFTRAG -->
+        <div class="section">
+            <div class="section-title">/// 1/4 &nbsp; AUFTRAG_VERSIEGELUNG_CHI.doc</div>
+            <div class="data-block">
+                <div class="data-row"><span class="data-key">PROTOKOLL &nbsp;: </span><span class="data-val-bright">ORDNUNG-9</span></div>
+                <div class="data-row"><span class="data-key">OPERATION &nbsp;: </span><span class="data-val">VERSIEGELUNG / TL-CHI</span></div>
+                <div class="data-row"><span class="data-key">EINHEIT &nbsp;&nbsp;&nbsp;: </span><span class="data-val">OBERFLÄCHE / SICHERUNG</span></div>
+                <div class="data-row"><span class="data-key">FREIGABE &nbsp;&nbsp;: </span><span class="data-val-bright">ALPHA-3</span></div>
+                <div class="data-row"><span class="data-key">DATUM &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="red">[GESCHWÄRZT]</span></div>
+                <br>
+                <div class="data-row"><span class="data-key">AUFTRAG :</span></div>
+                <div style="padding-left: 1rem; color: #aa6618; margin-top: 0.3rem; line-height: 1.8;">
+                    Absicherung Oberflächen-Zugangspunkt.<br>
+                    Unterstützung Innenteam bei Materialabzug.<br>
+                    Schleuse nach Abschluss versiegeln.<br>
+                    Keine Zeugen am Zugangspunkt dulden.<br>
+                    Abzug nach Signal <span class="ok">GRÜN</span>.
+                </div>
+                <br>
+                <div class="data-row"><span class="data-key">ZEITFENSTER : </span><span class="warn">Eng. Keine Verzögerung.</span></div>
+                <br>
+                <div class="data-row"><span class="data-key">NÄCHSTE ÜBERGABE :</span></div>
+                <div style="padding-left: 1rem; color: #aa6618; margin-top: 0.3rem; line-height: 1.8;">
+                    Fracht trifft <span class="data-val-bright">KAI 11 / CALUMET RIVER</span> ein.<br>
+                    Schiff: <span class="data-val-bright">MS ARIADNE</span> &nbsp;(EV-Kennzeichnung, zivil)<br>
+                    Abfahrt: <span class="data-val-bright">03:40 Uhr / LOKAL</span><br>
+                    Ansprechpartner vor Ort: <span class="dim">KEIN. Selbstständige Übergabe.</span>
+                </div>
+                <br>
+                <div class="data-row warn">NACH ABSCHLUSS: Gerät vernichten.</div>
+            </div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- SECTION 2: COMM LOG -->
+        <div class="section">
+            <div class="section-title">/// 2/4 &nbsp; COMM &gt; LOG_EINGEHEND_72H.arc</div>
+            <div class="data-block">
+
+                <div class="comm-entry">
+                    <div class="comm-meta">EINGANG &nbsp;// -68h &nbsp;// VON: BASIS &nbsp;// AN: EINHEIT OBERFLÄCHE</div>
+                    <div class="comm-text">
+                        Materialvolumen bestätigt. Gewicht Gesamtfracht: <span class="bright">4.2t</span>.<br>
+                        Kürzel Logistik: <span class="bright">EV-FLUSS-09</span>. Abwicklung läuft.
+                    </div>
+                </div>
+
+                <div class="comm-entry">
+                    <div class="comm-meta">EINGANG &nbsp;// -44h &nbsp;// VON: BASIS &nbsp;// AN: EINHEIT OBERFLÄCHE</div>
+                    <div class="comm-text">
+                        Zeitplan hält. Innenteam meldet planmäßigen Fortschritt.<br>
+                        Kategorisierung abgeschlossen. <span class="warn">Assets gesichert.</span>
+                    </div>
+                </div>
+
+                <div class="comm-entry">
+                    <div class="comm-meta">EINGANG &nbsp;// -6h &nbsp;&nbsp;// VON: BASIS &nbsp;// AN: EINHEIT OBERFLÄCHE</div>
+                    <div class="comm-text">
+                        Signal <span class="ok">GRÜN</span> erwartet innerhalb Fenster.<br>
+                        Oberflächensicherung bis Abzug aufrechterhalten.<br>
+                        Protokoll <span class="bright">ORDNUNG-9</span> gilt bis Abrücken.
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- SECTION 3: GPS -->
+        <div class="section">
+            <div class="section-title">/// 3/4 &nbsp; NAV &gt; WEGPUNKT_AKTIV.gps</div>
+            <div class="gps-block">
+                <div class="data-row"><span class="data-key">BEZEICHNUNG &nbsp;: </span><span class="data-val">ZIEL-01</span></div>
+                <div class="coords">41.6412° N &nbsp;/ &nbsp;87.5523° W</div>
+                <div class="data-row"><span class="data-key">ORT &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="data-val-bright">Calumet River – Industriekai Süd, KAI 11</span></div>
+                <div class="data-row"><span class="data-key">SCHIFF &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="data-val-bright">MS ARIADNE</span></div>
+                <div class="data-row"><span class="data-key">ABFAHRT &nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="data-val-bright">03:40 Uhr lokal</span></div>
+                <div class="data-row" style="margin-top: 0.6rem;"><span class="data-key">ZUFAHRT &nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="data-val">Toranlage OST</span> &nbsp;<span class="dim">— Code</span> <span class="warn">7712</span></div>
+                <div class="data-row"><span class="data-key">KONTAKT &nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="dim">Kein Kontakt zu Hafenpersonal.</span></div>
+            </div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- SECTION 4: ENCRYPTED FRAGMENT -->
+        <div class="section">
+            <div class="section-title">/// 4/4 &nbsp; COMM &gt; FÜHRUNG_EINGEHEND_03.enc &nbsp;<span class="warn">— TEILENTSCHLÜSSELT</span></div>
+            <div class="enc-block">
+                <div class="enc-warn">
+                    &#9888; DATEI BESCHÄDIGT &nbsp;— REKONSTRUKTION UNVOLLSTÄNDIG<br>
+                    Entschlüsselung: 58 % &nbsp;| &nbsp;340 Byte nicht wiederherstellbar
+                </div>
+
+                <div class="enc-fragment dim">VON &nbsp;: <span class="red">[GESCHWÄRZT]</span></div>
+                <div class="enc-fragment dim">AN &nbsp;&nbsp;: EINHEIT OBERFLÄCHE</div>
+                <br>
+                <div class="enc-fragment frag">...[FRAGMENT]...</div>
+                <br>
+                <div class="enc-readable">
+                    Begegnung verlief planmäßig.<br>
+                    <span class="enc-highlight">PZ-F11</span> bestätigt.<br>
+                    Cleanup-Fenster fr<span class="corrupt-bar">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+                </div>
+                <br>
+                <div class="enc-fragment frag">...[UNLESERLICH — 340 BYTE FEHLEN]...</div>
+                <br>
+                <div class="enc-corrupt">
+                    ░░░░░ nicht informiert. <span class="enc-readable">Standardprotokoll.</span> ░░░░░░░░░░░░<br>
+                    <span class="enc-readable">Ergebnis wird ausgewertet.</span> ░░░░░░░░░░░░░░░░░░░
+                </div>
+                <br>
+                <div class="enc-fragment frag">...[ENDE FRAGMENT]...</div>
+            </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="dim" style="font-size: 11.5px;">
+            Weitere Dateien: nicht wiederherstellbar. &nbsp;|&nbsp; Gerät nach Analyse vernichten.
+        </div>
+
+        <div class="prompt-line">
+            <span class="dim">&gt;&gt;</span> <span class="blink">&#9608;</span>
+        </div>
+
+    </div>
+</div>
+</body>
+</html>
